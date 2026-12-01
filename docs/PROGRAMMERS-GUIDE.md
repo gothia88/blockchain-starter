@@ -1,6 +1,6 @@
 # BlockchainStarter — Programmer's Guide
 
-> Part of a three-project .NET 10 starter suite: **MicroserviceStarter**, **RagStarter**, **BlockchainStarter**.
+> Part of a four-project .NET 10 starter suite: **MicroserviceStarter**, **RagStarter**, **BlockchainStarter**, **McpStarter**.
 > This copy is self-contained (project chapter first, shared conventions after) so it travels with the repository.
 
 **Path:** `D:\BlockchainStarter` · **Type:** blockchain node from scratch (education /
@@ -176,7 +176,7 @@ Then `POST /api/peers {"peerUrl":"http://localhost:5092"}` on node A and
 
 ## 8. The shared architecture
 
-All three use the same five layers and the same dependency rule:
+All four use the same five layers and the same dependency rule:
 
 ```
 Web / Api  →  Infrastructure  →  Application  →  Domain  →  SharedKernel
@@ -291,13 +291,13 @@ EF Core 10 projects. RagStarter and BlockchainStarter ship a local manifest
     --project src/Infrastructure --startup-project src/Api --output-dir Database/Migrations
 ```
 
-**Packages:** all three use Central Package Management (`Directory.Packages.props`).
+**Packages:** all four use Central Package Management (`Directory.Packages.props`).
 Add a version there once, then reference it by name only. Never put a version in a
 `.csproj`.
 
 ---
 
-## 11. Recipe: add a new feature (works in all three)
+## 11. Recipe: add a new feature (works in all four)
 
 1. **Domain** — add the entity + a `XxxErrors` class (+ a domain event if other code cares).
 2. **Infrastructure** — add `IEntityTypeConfiguration<T>` in `Database/Configurations`
