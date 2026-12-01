@@ -1,0 +1,192 @@
+@page "/wallet"
+@rendermode InteractiveServer
+@inject BlockchainApiClient Api
+
+<PageTitle>Wallet Studio · BlockchainStarter</PageTitle>
+
+<div class="page">
+    <header class="page-header">
+        <div>
+            <h1>Wallet Studio</h1>
+            <p class="muted">Generate ECDSA P-256 keypairs, mine coinbase rewards, and sign transactions.</p>
+        </div>
+        <button @onclick="CreateWalletAsync" disabled="@_isBusy">Generate New ECDSA Wallet</button>
+    </header>
+
+    @if (_error is not null)
+    {
+        <div class="alert">@_error</div>
+    }
+
+    @if (_message is not null)
+    {
+        <div class="success">@_message</div>
+    }
+
+    @if (_wallet is not null)
+    {
+        <section class="card">
+            <div class="card-header">
+                <strong>Active Wallet Keypair</strong>
+                <button class="ghost small" @onclick="MineToWalletAsync" disabled="@_isBusy">
+                    Mine Block to Fund Wallet (+50 COIN)
+                </button>
+            </div>
+            <div class="mono-grid">
+                <div><span class="muted">Address:</span> @_wallet.Address</div>
+                <div><span class="muted">Public Key (SPKI):</span> @_wallet.PublicKeyHex</div>
+                <div><span class="muted">Private Key (PKCS#8):</span> @_wallet.PrivateKeyHex</div>
+            </div>
+        </section>
+    }
+
+    @if (_account is not null)
+    {
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Confirmed Balance</div>
+                <div class="stat-value ok">@_account.ConfirmedBalance.ToString("0.########") COIN</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Pending Outgoing</div>
+                <div class="stat-value">@_account.PendingOutgoingAmount.ToString("0.########") COIN</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Available Balance</div>
+                <div class="stat-value">@_account.AvailableBalance.ToString("0.########") COIN</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Next Valid Nonce</div>
+                <div class="stat-value">@_account.NextAvailableNonce</div>
+            </div>
+        </section>
+    }
+
+    <section class="card">
+        <div class="card-header">
+            <strong>Sign &amp; Broadcast Transaction</strong>
+        </div>
+        <form class="form-grid" @onsubmit="SendTransactionAsync" @onsubmit:preventDefault>
+            <label>
+                <span class="muted">Sender Private Key (PKCS#8 Hex)</span>
+                <input @bind="_privateKeyHex" placeholder="Generate a wallet above or paste a private key…" />
+            </label>
+            <label>
+                <span class="muted">Recipient Address (42-char 0x hex)</span>
+                <input @bind="_recipientAddress" placeholder="0x0000000000000000000000000000000000000002" />
+            </label>
+            <div class="row-2">
+                <label>
+                    <span class="muted">Amount</span>
+                    <input type="number" step="0.0001" @bind="_amount" />
+                </label>
+                <label>
+                    <span class="muted">Miner Fee</span>
+                    <input type="number" step="0.0001" @bind="_fee" />
+                </label>
+            </div>
+            <label>
+                <span class="muted">Optional Memo / Data</span>
+                <input @bind="_memo" placeholder="Invoice #1024" />
+            </label>
+            <div>
+                <button type="submit" disabled="@(_isBusy || string.IsNullOrWhiteSpace(_privateKeyHex))">
+                    Sign with ECDSA &amp; Submit to Mempool
+                </button>
+            </div>
+        </form>
+    </section>
+</div>
+
+@code {
+    private WalletDto? _wallet;
+    private AccountOverviewDto? _account;
+    private string _privateKeyHex = string.Empty;
+    private string _recipientAddress = "0x0000000000000000000000000000000000000002";
+    private decimal _amount = 10m;
+    private decimal _fee = 0.05m;
+    private string _memo = string.Empty;
+    private string? _error;
+    private string? _message;
+    private bool _isBusy;
+
+    private async Task CreateWalletAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            _wallet = await Api.CreateWalletAsync();
+            _privateKeyHex = _wallet.PrivateKeyHex;
+            _account = await Api.GetAccountAsync(_wallet.Address);
+            _message = $"Generated wallet {_wallet.Address}. Click 'Mine Block to Fund Wallet' to mint 50 coins.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task MineToWalletAsync()
+    {
+        if (_wallet is null)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            BlockDto mined = await Api.MineBlockAsync(_wallet.Address, difficulty: 2);
+            _account = await Api.GetAccountAsync(_wallet.Address);
+            _message = $"Mined Block #{mined.Index} ({mined.Hash[..12]}…)! Balance updated.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task SendTransactionAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            TransactionDto tx = await Api.SignAndSubmitAsync(new SignTransactionRequestDto(
+                _privateKeyHex.Trim(),
+                _recipientAddress.Trim(),
+                _amount,
+                _fee,
+                Nonce: null,
+                Data: string.IsNullOrWhiteSpace(_memo) ? null : _memo));
+
+            if (_wallet is not null)
+            {
+                _account = await Api.GetAccountAsync(_wallet.Address);
+            }
+
+            _message = $"Signed & submitted TX {tx.Id[..16]}… (nonce {tx.Nonce}) to the mempool.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

@@ -1,0 +1,185 @@
+@page "/"
+@rendermode InteractiveServer
+@inject BlockchainApiClient Api
+
+<PageTitle>Explorer · BlockchainStarter</PageTitle>
+
+<div class="page">
+    <header class="page-header">
+        <div>
+            <h1>Block Explorer</h1>
+            <p class="muted">Inspect blocks, Proof-of-Work headers, pending mempool transactions, and SPV Merkle proofs.</p>
+        </div>
+        <div class="actions">
+            <button class="ghost" @onclick="RefreshAsync" disabled="@_isBusy">Refresh</button>
+            <button @onclick="MineBlockAsync" disabled="@_isBusy">
+                @(_isBusy ? "Mining PoW…" : "Mine Pending Block (+50 reward)")
+            </button>
+        </div>
+    </header>
+
+    @if (_error is not null)
+    {
+        <div class="alert">@_error</div>
+    }
+
+    @if (_verification is not null)
+    {
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Chain Integrity</div>
+                <div class="stat-value @(_verification.IsValid ? "ok" : "danger")">
+                    @(_verification.IsValid ? "VALID (Verified from Genesis)" : "INVALID")
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Block Height</div>
+                <div class="stat-value">#@(_verification.BlockHeight - 1) (@_verification.BlockHeight blocks)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Cumulative PoW</div>
+                <div class="stat-value">@_verification.CumulativeWork.ToString("N0")</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Mempool Pending</div>
+                <div class="stat-value">@_pending.Count tx(s)</div>
+            </div>
+        </section>
+    }
+
+    @if (_selectedProof is not null)
+    {
+        <section class="card proof-card">
+            <div class="card-header">
+                <strong>SPV Merkle Inclusion Proof — Block #@_selectedProof.BlockIndex</strong>
+                <span class="badge @(_selectedProof.IsVerified ? "ready" : "failed")">
+                    @(_selectedProof.IsVerified ? "Merkle Root Verified" : "Invalid Proof")
+                </span>
+            </div>
+            <div class="mono-grid">
+                <div><span class="muted">Tx Hash:</span> @_selectedProof.TransactionId</div>
+                <div><span class="muted">Merkle Root:</span> @_selectedProof.MerkleRoot</div>
+                <div><span class="muted">Sibling Steps:</span> @_selectedProof.Steps.Count</div>
+            </div>
+        </section>
+    }
+
+    @if (_pending.Count > 0)
+    {
+        <h2>Pending Mempool (@_pending.Count)</h2>
+        <div class="card">
+            @foreach (TransactionDto tx in _pending)
+            {
+                <div class="tx-row">
+                    <span class="badge">PENDING · Nonce @tx.Nonce</span>
+                    <span class="mono">@Short(tx.SenderAddress) → @Short(tx.RecipientAddress)</span>
+                    <strong>@tx.Amount.ToString("0.########") COIN</strong>
+                    <span class="muted">(fee @tx.Fee.ToString("0.########"))</span>
+                </div>
+            }
+        </div>
+    }
+
+    <h2>Confirmed Blocks</h2>
+    <div class="blocks-list">
+        @foreach (BlockDto block in _blocks.OrderByDescending(b => b.Index))
+        {
+            <article class="card">
+                <div class="card-header">
+                    <div>
+                        <span class="block-index">Block #@block.Index</span>
+                        <span class="muted">· @block.TimestampUtc.ToString("u")</span>
+                    </div>
+                    <span class="badge ready">PoW Difficulty @block.Difficulty · Nonce @block.Nonce</span>
+                </div>
+                <div class="mono-grid">
+                    <div><span class="muted">Hash:</span> @block.Hash</div>
+                    <div><span class="muted">Previous:</span> @block.PreviousHash</div>
+                    <div><span class="muted">Merkle Root:</span> @block.MerkleRoot</div>
+                    <div><span class="muted">Miner:</span> @block.MinerAddress</div>
+                </div>
+                <div class="tx-list">
+                    @foreach (TransactionDto tx in block.Transactions)
+                    {
+                        <div class="tx-row">
+                            <span class="badge @(tx.IsCoinbase ? "ready" : "")">
+                                @(tx.IsCoinbase ? "COINBASE" : $"TX · Nonce {tx.Nonce}")
+                            </span>
+                            <span class="mono">@Short(tx.SenderAddress) → @Short(tx.RecipientAddress)</span>
+                            <strong>@tx.Amount.ToString("0.########") COIN</strong>
+                            <button class="ghost small" @onclick="() => InspectMerkleProofAsync(tx.Id)">
+                                Verify Merkle Proof
+                            </button>
+                        </div>
+                    }
+                </div>
+            </article>
+        }
+    </div>
+</div>
+
+@code {
+    private const string DefaultMiner = "0x0000000000000000000000000000000000000001";
+
+    private readonly List<BlockDto> _blocks = [];
+    private readonly List<TransactionDto> _pending = [];
+    private ChainVerificationDto? _verification;
+    private MerkleProofDto? _selectedProof;
+    private string? _error;
+    private bool _isBusy;
+
+    protected override async Task OnInitializedAsync() => await RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        _error = null;
+        try
+        {
+            _blocks.Clear();
+            _blocks.AddRange(await Api.GetBlocksAsync());
+
+            _pending.Clear();
+            _pending.AddRange(await Api.GetPendingTransactionsAsync());
+
+            _verification = await Api.VerifyChainAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task MineBlockAsync()
+    {
+        _isBusy = true;
+        _error = null;
+        try
+        {
+            await Api.MineBlockAsync(DefaultMiner, difficulty: 2);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task InspectMerkleProofAsync(string transactionId)
+    {
+        try
+        {
+            _selectedProof = await Api.GetMerkleProofAsync(transactionId);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private static string Short(string value) =>
+        value.Length > 16 ? $"{value[..10]}…{value[^6..]}" : value;
+}

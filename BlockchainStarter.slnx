@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="src/SharedKernel/SharedKernel.csproj" />
+  <Project Path="src/Domain/Domain.csproj" />
+  <Project Path="src/Application/Application.csproj" />
+  <Project Path="src/Infrastructure/Infrastructure.csproj" />
+  <Project Path="src/Api/Api.csproj" />
+  <Project Path="src/Web/Web.csproj" />
+  <Project Path="tests/BlockchainStarter.ArchitectureTests/BlockchainStarter.ArchitectureTests.csproj" />
+  <Project Path="tests/BlockchainStarter.UnitTests/BlockchainStarter.UnitTests.csproj" />
+  <Project Path="tests/BlockchainStarter.IntegrationTests/BlockchainStarter.IntegrationTests.csproj" />
+</Solution>

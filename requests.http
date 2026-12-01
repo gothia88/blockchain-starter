@@ -1,0 +1,44 @@
+@base = http://localhost:5090
+
+### 1. Health check
+GET {{base}}/health
+
+### 2. Verify full chain integrity from Genesis
+GET {{base}}/api/chain/verify
+
+### 3. Generate a new ECDSA (NIST P-256) wallet
+POST {{base}}/api/wallets
+
+### 4. Mine a Proof-of-Work block (+50 COIN reward to minerAddress)
+POST {{base}}/api/blocks/mine
+Content-Type: application/json
+
+{
+  "minerAddress": "0x0000000000000000000000000000000000000001",
+  "difficulty": 2
+}
+
+### 5. Sign & submit a transaction to the mempool (paste privateKeyHex from step 3)
+POST {{base}}/api/wallets/sign
+Content-Type: application/json
+
+{
+  "privateKeyHex": "<paste-private-key-hex>",
+  "recipientAddress": "0x0000000000000000000000000000000000000002",
+  "amount": 12.5,
+  "fee": 0.05,
+  "data": "Invoice #101",
+  "submitToMempool": true
+}
+
+### 6. List pending mempool transactions
+GET {{base}}/api/transactions/pending
+
+### 7. Inspect account balance, nonces, and history
+GET {{base}}/api/accounts/0x0000000000000000000000000000000000000001
+
+### 8. List all blocks
+GET {{base}}/api/blocks
+
+### 9. Verify SPV Merkle proof for a confirmed transaction
+GET {{base}}/api/transactions/<transaction-id>/merkle-proof

@@ -1,0 +1,24 @@
+@inherits LayoutComponentBase
+
+<div class="app">
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="dot"></span> BlockchainStarter
+        </div>
+        <nav>
+            <NavLink href="/" Match="NavLinkMatch.All">Block Explorer</NavLink>
+            <NavLink href="/wallet">Wallet Studio</NavLink>
+        </nav>
+        <div class="sidebar-footer">
+            .NET 10 · ECDSA P-256 · SHA-256 · Merkle SPV
+        </div>
+    </aside>
+
+    <main class="content">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui">
+    An unhandled error has occurred. <a href="">Reload</a>
+</div>
